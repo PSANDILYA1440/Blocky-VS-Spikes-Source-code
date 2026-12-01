@@ -91,40 +91,16 @@
 
   function spawnSpike() {
     const gameWidth = game.clientWidth;
-    const isDouble = Math.random() > 0.78; 
-
-    if (isDouble) {
-      // Double spike: 70px gap allows a single jump to clear both
-      const startX1 = gameWidth + 40;
-      const startX2 = gameWidth + 110; 
-
-      const el1 = document.createElement("div");
-      el1.className = "spikes";
-      el1.innerHTML = "<span></span>";
-      el1.dataset.x = startX1;
-      el1.style.transform = `translateX(${startX1}px)`;
-      game.appendChild(el1);
-      spikes.push(el1);
-
-      const el2 = document.createElement("div");
-      el2.className = "spikes";
-      el2.innerHTML = "<span></span>";
-      el2.dataset.x = startX2;
-      el2.style.transform = `translateX(${startX2}px)`;
-      game.appendChild(el2);
-      spikes.push(el2);
-
-    } else {
-      // Single spike
-      const startX = gameWidth + 40;
-      const el = document.createElement("div");
-      el.className = "spikes";
-      el.innerHTML = "<span></span>";
-      el.dataset.x = startX;
-      el.style.transform = `translateX(${startX}px)`;
-      game.appendChild(el);
-      spikes.push(el);
-    }
+    
+    // Single spike ONLY
+    const startX = gameWidth + 40;
+    const el = document.createElement("div");
+    el.className = "spikes";
+    el.innerHTML = "<span></span>";
+    el.dataset.x = startX;
+    el.style.transform = `translateX(${startX}px)`;
+    game.appendChild(el);
+    spikes.push(el);
   }
 
   function update(time) {
