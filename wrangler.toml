@@ -4,5 +4,5 @@ pages_build_output_dir = "."
 [[d1_databases]]
 binding = "DB"
 database_name = "blocky-leaderboard"
-database_id = "PASTE_YOUR_DATABASE_ID_HERE"
+database_id = "35bb1879-a53d-443a-96d7-d0dc89172d10"
 preview_database_id = "DB"
