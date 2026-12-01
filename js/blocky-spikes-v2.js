@@ -9,7 +9,7 @@
   const startButton = document.querySelector("#start-button");
   const restartButton = document.querySelector("#restart-button");
   const soundButton = document.querySelector("#sound-button");
-  
+
   const menuButton = document.querySelector("#menu-button");
   const menuPanel = document.querySelector("#menu-panel");
   const closeMenu = document.querySelector("#close-menu");
@@ -38,10 +38,9 @@
   let frameId = 0;
   let muted = localStorage.getItem("blocky-sound-muted") === "true";
   let audioContext;
-  
+
   let spikes = [];
   let nextSpawnTime = 0;
-  let baseSpeedPercent = 0.8; // Movement in % of screen per frame
 
   const storedBest = Number.parseInt(localStorage.getItem(bestKey), 10) || 0;
   bestDisplay.textContent = storedBest;
@@ -91,19 +90,19 @@
   }
 
   function spawnSpike() {
-    const count = Math.random() > 0.8 ? 2 : 1; 
+    const gameWidth = game.clientWidth;
+    const count = Math.random() > 0.78 ? 2 : 1; // ~22% chance of a close-together double spike
+
     for (let i = 0; i < count; i++) {
       const el = document.createElement("div");
       el.className = "spikes";
       el.innerHTML = "<span></span>";
-      
-      // Start 100% right, offset doubles slightly so they don't overlap
-      const startPercent = 100 + (i * 15); 
-      el.style.left = `${startPercent}%`;
-      
-      // Store data
-      el.dataset.pos = startPercent;
-      
+
+      // Spawn just off the right edge; stagger a 2nd spike so they're not stacked
+      const startX = gameWidth + i * (gameWidth * 0.12 + 40);
+      el.dataset.x = startX;
+      el.style.transform = `translateX(${startX}px)`;
+
       game.appendChild(el);
       spikes.push(el);
     }
@@ -112,33 +111,32 @@
   function update(time) {
     if (!running) return;
 
-    // Update Score & Speed
+    // Update Score
     score = Math.floor((performance.now() - startedAt) / 120);
     scoreDisplay.textContent = score;
-    // Speed increases slightly as score goes up (caps at 2%)
-    const currentSpeed = baseSpeedPercent + Math.min(1.2, score * 0.0015);
 
-    // Spawn
+    // Speed as a fraction of game width per frame, so it scales on any screen size
+    const gameWidth = game.clientWidth;
+    const currentSpeed = gameWidth * (0.0046 + Math.min(0.009, score * 0.00001));
+
+    // Spawn at a random interval between 1000ms and 2500ms
     if (time > nextSpawnTime) {
       spawnSpike();
-      nextSpawnTime = time + 1100 + Math.random() * 1300; 
+      nextSpawnTime = time + 1000 + Math.random() * 1500;
     }
 
-    // Move Spikes
     const blockyRect = blocky.getBoundingClientRect();
-    const gameRect = game.getBoundingClientRect();
 
+    // Move + collide spikes (transform-based, no layout reflow)
     for (let i = spikes.length - 1; i >= 0; i--) {
       const sp = spikes[i];
-      let pos = parseFloat(sp.dataset.pos);
-      pos -= currentSpeed;
-      sp.dataset.pos = pos;
-      sp.style.left = `${pos}%`;
+      const x = Number(sp.dataset.x) - currentSpeed;
+      sp.dataset.x = x;
+      sp.style.transform = `translateX(${x}px)`;
 
-      // Collision Check
       const spRect = sp.getBoundingClientRect();
-      
-      // Tighten hitboxes so it feels fair
+
+      // Tightened hitboxes so it feels fair, not pixel-perfect-cruel
       const bLeft = blockyRect.left + blockyRect.width * 0.2;
       const bRight = blockyRect.right - blockyRect.width * 0.2;
       const bTop = blockyRect.top + blockyRect.height * 0.2;
@@ -146,16 +144,16 @@
 
       const sLeft = spRect.left + spRect.width * 0.25;
       const sRight = spRect.right - spRect.width * 0.25;
-      const sTop = spRect.top + spRect.height * 0.6;
-      const sBottom = spRect.bottom - spRect.height * 0.1;
+      const sTop = spRect.top + spRect.height * 0.55;
+      const sBottom = spRect.bottom - spRect.height * 0.05;
 
       if (bLeft < sRight && bRight > sLeft && bTop < sBottom && bBottom > sTop) {
         endGame();
         return;
       }
 
-      // Delete if offscreen
-      if (pos < -30) {
+      // Remove once fully off the left edge
+      if (x < -200) {
         sp.remove();
         spikes.splice(i, 1);
       }
@@ -177,10 +175,10 @@
     shareFallbacks.classList.add("is-hidden");
     submitStatus.textContent = "";
     blocky.classList.remove("is-jumping");
-    
+
     spikes.forEach(s => s.remove());
     spikes = [];
-    nextSpawnTime = performance.now() + 800; 
+    nextSpawnTime = performance.now() + 1000;
 
     playTone(440, 0.08, "square", 0.045, 660);
     frameId = requestAnimationFrame(update);
@@ -226,7 +224,7 @@
         body: JSON.stringify({ name, score })
       });
       if (!res.ok) throw new Error();
-      
+
       submitStatus.textContent = "Score submitted!";
       submitStatus.style.color = "#25c24a";
       submitScoreBtn.textContent = "Submitted";
@@ -244,13 +242,13 @@
       const res = await fetch("/api/leaderboard");
       if (!res.ok) throw new Error();
       const data = await res.json();
-      
+
       leaderboardList.innerHTML = "";
       if (data.length === 0) {
         leaderboardList.innerHTML = '<li class="loading">No scores yet.</li>';
         return;
       }
-      
+
       data.forEach((row, idx) => {
         const li = document.createElement("li");
         li.innerHTML = `<span>${idx + 1}. ${row.name}</span> <span>${row.score}</span>`;
@@ -277,7 +275,7 @@
     const encoded = encodeURIComponent(text);
     shareWa.href = `https://wa.me/?text=${encoded}`;
     shareStatus.href = `https://wa.me/?text=${encoded}`;
-    
+
     shareDiscord.onclick = () => {
       navigator.clipboard.writeText(text);
       alert("Copied! Paste into Discord.");
@@ -291,7 +289,7 @@
   // --- Events ---
   startButton.addEventListener("click", startGame);
   restartButton.addEventListener("click", startGame);
-  
+
   soundButton.addEventListener("click", (event) => {
     event.stopPropagation();
     muted = !muted;
@@ -299,11 +297,11 @@
     updateSoundButton();
     if (!muted) playTone(520, 0.08, "square", 0.045, 720);
   });
-  
+
   game.addEventListener("pointerdown", (event) => {
     if (event.target.tagName !== "BUTTON" && !event.target.closest('.overlay')) handleAction(event);
   });
-  
+
   window.addEventListener("keydown", (event) => {
     if ((event.code === "Space" || event.code === "ArrowUp") && document.activeElement.tagName !== "INPUT") {
       handleAction(event);
