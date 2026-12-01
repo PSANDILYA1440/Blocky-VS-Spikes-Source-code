@@ -88,8 +88,7 @@
     playJumpSound();
     setTimeout(() => { jumping = false; }, 800);
   }
-  function spawnSpike() {
-    const gameWidth = game.clientWidth;
+    function spawnSpike() {
     const count = Math.random() > 0.78 ? 2 : 1;
 
     for (let i = 0; i < count; i++) {
@@ -97,8 +96,9 @@
       el.className = "spikes";
       el.innerHTML = "<span></span>";
 
-      // Spawn off the right edge (using the game width)
-      const startX = gameWidth + (i * 100); 
+      // Start them off the screen to the right. 
+      // Using positive numbers for translateX moves them right.
+      const startX = 100 + (i * 120); 
       el.dataset.x = startX;
       el.style.transform = `translateX(${startX}px)`;
 
@@ -114,7 +114,7 @@
     score = Math.floor((performance.now() - startedAt) / 120);
     scoreDisplay.textContent = score;
 
-    // Speed as a fraction of game width per frame
+    // Speed
     const gameWidth = game.clientWidth;
     const currentSpeed = gameWidth * (0.0046 + Math.min(0.009, score * 0.00001));
 
@@ -129,6 +129,8 @@
     // Move + collide spikes
     for (let i = spikes.length - 1; i >= 0; i--) {
       const sp = spikes[i];
+      
+      // Move it to the left by subtracting speed
       const x = Number(sp.dataset.x) - currentSpeed;
       sp.dataset.x = x;
       sp.style.transform = `translateX(${x}px)`;
@@ -152,8 +154,8 @@
         return;
       }
 
-      // Remove once fully off the left edge
-      if (x < -200) {
+      // Remove once fully off the left edge of the screen
+      if (x < -gameWidth - 200) {
         sp.remove();
         spikes.splice(i, 1);
       }
