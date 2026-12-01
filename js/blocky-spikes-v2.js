@@ -88,18 +88,17 @@
     playJumpSound();
     setTimeout(() => { jumping = false; }, 800);
   }
-
   function spawnSpike() {
     const gameWidth = game.clientWidth;
-    const count = Math.random() > 0.78 ? 2 : 1; // ~22% chance of a close-together double spike
+    const count = Math.random() > 0.78 ? 2 : 1;
 
     for (let i = 0; i < count; i++) {
       const el = document.createElement("div");
       el.className = "spikes";
       el.innerHTML = "<span></span>";
 
-      // Spawn just off the right edge; stagger a 2nd spike so they're not stacked
-      const startX = gameWidth + i * (gameWidth * 0.12 + 40);
+      // Spawn off the right edge (using the game width)
+      const startX = gameWidth + (i * 100); 
       el.dataset.x = startX;
       el.style.transform = `translateX(${startX}px)`;
 
@@ -115,11 +114,11 @@
     score = Math.floor((performance.now() - startedAt) / 120);
     scoreDisplay.textContent = score;
 
-    // Speed as a fraction of game width per frame, so it scales on any screen size
+    // Speed as a fraction of game width per frame
     const gameWidth = game.clientWidth;
     const currentSpeed = gameWidth * (0.0046 + Math.min(0.009, score * 0.00001));
 
-    // Spawn at a random interval between 1000ms and 2500ms
+    // Spawn
     if (time > nextSpawnTime) {
       spawnSpike();
       nextSpawnTime = time + 1000 + Math.random() * 1500;
@@ -127,7 +126,7 @@
 
     const blockyRect = blocky.getBoundingClientRect();
 
-    // Move + collide spikes (transform-based, no layout reflow)
+    // Move + collide spikes
     for (let i = spikes.length - 1; i >= 0; i--) {
       const sp = spikes[i];
       const x = Number(sp.dataset.x) - currentSpeed;
@@ -136,7 +135,7 @@
 
       const spRect = sp.getBoundingClientRect();
 
-      // Tightened hitboxes so it feels fair, not pixel-perfect-cruel
+      // Hitboxes
       const bLeft = blockyRect.left + blockyRect.width * 0.2;
       const bRight = blockyRect.right - blockyRect.width * 0.2;
       const bTop = blockyRect.top + blockyRect.height * 0.2;
@@ -147,6 +146,7 @@
       const sTop = spRect.top + spRect.height * 0.55;
       const sBottom = spRect.bottom - spRect.height * 0.05;
 
+      // Collision check
       if (bLeft < sRight && bRight > sLeft && bTop < sBottom && bBottom > sTop) {
         endGame();
         return;
@@ -161,7 +161,6 @@
 
     frameId = requestAnimationFrame(update);
   }
-
   function startGame() {
     getAudioContext();
     cancelAnimationFrame(frameId);
