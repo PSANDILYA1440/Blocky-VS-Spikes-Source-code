@@ -1,4 +1,4 @@
-# Blocky V/S The Spikes
+# Blocky VS The Spikes
 
 ## A small retro browser game.
 ## Play it with [Blocky VS Spikes](https://blocky-vs-spikes.pages.dev/)
