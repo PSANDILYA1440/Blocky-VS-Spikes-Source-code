@@ -1,0 +1,8 @@
+name = "blocky-vs-spikes"
+pages_build_output_dir = "."
+
+[[d1_databases]]
+binding = "DB"
+database_name = "blocky-leaderboard"
+database_id = "PASTE_YOUR_DATABASE_ID_HERE"
+preview_database_id = "DB"
