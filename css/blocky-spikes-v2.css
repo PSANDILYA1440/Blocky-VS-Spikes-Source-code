@@ -124,10 +124,11 @@ h2 { font-size: clamp(1.2rem, 2.5vw, 2rem); margin-bottom: 8px; }
 }
 
 /* --- Spikes (Fixed Positioning) --- */
+/* --- Spikes (Fixed) --- */
 .spikes {
   position: absolute;
-  bottom: 24%; /* <--- THIS IS THE FIX: Sits exactly on the grass */
-  left: 100%; /* Start off the right edge */
+  bottom: 24%; /* Sits on the ground */
+  right: -100px; /* Starts just off the right edge of the game box */
   z-index: 5;
   width: clamp(60px, 8vw, 100px);
   height: clamp(60px, 9vw, 120px);
