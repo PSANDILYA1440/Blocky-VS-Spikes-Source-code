@@ -123,19 +123,25 @@ h2 { font-size: clamp(1.2rem, 2.5vw, 2rem); margin-bottom: 8px; }
   62% { transform: translateY(-200px) scale(1.02); }
 }
 
-/* --- Spikes (transform-driven, NOT left/%) --- */
+/* --- Spikes (Fixed Positioning) --- */
 .spikes {
   position: absolute;
-  top: 0;
-  bottom: 21%;
-  left: 0;
+  bottom: 24%; /* <--- THIS IS THE FIX: Sits exactly on the grass */
+  left: 100%; /* Start off the right edge */
   z-index: 5;
   width: clamp(60px, 8vw, 100px);
   height: clamp(60px, 9vw, 120px);
   filter: drop-shadow(5px 5px 0 var(--ink));
-  transform: translateX(100vw); /* safe off-screen default until JS positions it */
-  pointer-events: none;
   will-change: transform;
+}
+.spikes span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--spike-dark) 0 22%, var(--spike) 22% 68%, #f8fafc 68% 78%, var(--spike-dark) 78% 100%);
+  border: 4px solid var(--ink);
+  border-bottom: 0;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 .spikes span {
   display: block;
