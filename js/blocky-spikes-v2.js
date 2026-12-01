@@ -1,4 +1,5 @@
 (() => {
+  // DOM Elements
   const game = document.querySelector("#game");
   const blocky = document.querySelector("#blocky");
   const scoreDisplay = document.querySelector("#score");
@@ -10,7 +11,7 @@
   const restartButton = document.querySelector("#restart-button");
   const soundButton = document.querySelector("#sound-button");
   
-  // New UI Elements
+  // Menu & UI Elements
   const menuButton = document.querySelector("#menu-button");
   const menuPanel = document.querySelector("#menu-panel");
   const closeMenu = document.querySelector("#close-menu");
@@ -30,8 +31,9 @@
 
   if (!game || !blocky) return;
 
-  const bestKey = "blocky-and-the-spikes-best";
-  const nameKey = "blocky-player-name";
+  // State
+  const bestKey = "blocky-vs-spikes-best";
+  const nameKey = "blocky-vs-spikes-name";
   let running = false;
   let jumping = false;
   let score = 0;
@@ -39,17 +41,14 @@
   let frameId = 0;
   let muted = localStorage.getItem("blocky-sound-muted") === "true";
   let audioContext;
-
-  // Spikes Array
   let spikes = [];
   let nextSpawnTime = 0;
-  let speed = 8; // Pixels per frame (baseline)
+  let baseSpeed = 7; // Pixels per frame
 
+  // Load Saved Data
   const storedBest = Number.parseInt(localStorage.getItem(bestKey), 10) || 0;
   bestDisplay.textContent = storedBest;
   updateSoundButton();
-
-  // Pre-fill name
   const savedName = localStorage.getItem(nameKey);
   if (savedName) playerName.value = savedName;
 
@@ -74,14 +73,45 @@
     oscillator.connect(gain); gain.connect(context.destination);
     oscillator.start(now); oscillator.stop(now + duration + 0.03);
   }
-  function playJumpSound() { playTone(330, 0.12, "square", 0.055, 660); }
-  function playScoreSound() { playTone(740, 0.08, "square", 0.045, 880); }
-  function playCrashSound() { playTone(160, 0.22, "sawtooth", 0.07, 70); }
+  const playJumpSound = () => playTone(330, 0.12, "square", 0.055, 660);
+  const playScoreSound = () => playTone(740, 0.08, "square", 0.045, 880);
+  const playCrashSound = () => playTone(160, 0.22, "sawtooth", 0.07, 70);
 
   function updateSoundButton() {
     soundButton.textContent = muted ? "OFF" : "ON";
     soundButton.setAttribute("aria-label", muted ? "Turn sound on" : "Turn sound off");
-    soundButton.title = muted ? "Sound off" : "Sound on";
+  }
+
+  // --- Hitboxes & Collision ---
+  function getBlockyHitBox() {
+    const rect = blocky.getBoundingClientRect();
+    return {
+      left: rect.left + rect.width * 0.2, 
+      right: rect.right - rect.width * 0.2,
+      top: rect.top + rect.height * 0.2, 
+      bottom: rect.bottom - rect.height * 0.1,
+    };
+  }
+
+  function getSpikeHitBox(el) {
+    const rect = el.getBoundingClientRect();
+    return {
+      left: rect.left + rect.width * 0.25, 
+      right: rect.right - rect.width * 0.25,
+      top: rect.top + rect.height * 0.6, 
+      bottom: rect.bottom - rect.height * 0.1,
+    };
+  }
+
+  function checkCollision() {
+    const bBox = getBlockyHitBox();
+    for (let sp of spikes) {
+      const sBox = getSpikeHitBox(sp);
+      if (bBox.left < sBox.right && bBox.right > sBox.left && bBox.top < sBox.bottom && bBox.bottom > sBox.top) {
+        return true;
+      }
+    }
+    return false;
   }
 
   // --- Game Logic ---
@@ -89,95 +119,62 @@
     if (!running || jumping) return;
     jumping = true;
     blocky.classList.remove("is-jumping");
-    void blocky.offsetWidth;
+    void blocky.offsetWidth; // Force reflow
     blocky.classList.add("is-jumping");
     playJumpSound();
     setTimeout(() => { jumping = false; }, 800);
   }
 
-  function rectanglesOverlap(a, b) {
-    return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-  }
-
-  function getBlockyHitBox() {
-    const rect = blocky.getBoundingClientRect();
-    return {
-      left: rect.left + rect.width * 0.16, right: rect.right - rect.width * 0.16,
-      top: rect.top + rect.height * 0.14, bottom: rect.bottom - rect.height * 0.08,
-    };
-  }
-
-  function getSpikeHitBox(el) {
-    const rect = el.getBoundingClientRect();
-    return {
-      left: rect.left + rect.width * 0.18, right: rect.right - rect.width * 0.18,
-      top: rect.top + rect.height * 0.5, bottom: rect.bottom - rect.height * 0.08,
-    };
-  }
-
   function spawnSpike() {
-    const el = document.createElement("div");
-    el.className = "spikes";
-    el.innerHTML = "<span></span>";
-    
-    // Randomize gap: 1 to 3 spikes. 
-    // If double/triple, we just spawn them slightly apart horizontally
     const count = Math.random() > 0.8 ? 2 : 1; 
     for (let i = 0; i < count; i++) {
-      const clone = el.cloneNode(true);
-      clone.style.right = `-150px`; // Start offscreen
-      clone.dataset.x = -150 - (i * 80); // Space them out
-      clone.dataset.passed = "false";
-      game.appendChild(clone);
-      spikes.push(clone);
+      const el = document.createElement("div");
+      el.className = "spikes";
+      el.innerHTML = "<span></span>";
+      
+      // Start perfectly at the right edge of the screen, plus offset for doubles
+      const startX = game.offsetWidth + 20 + (i * 100);
+      el.dataset.x = startX;
+      el.style.transform = `translateX(${startX}px)`;
+      
+      game.appendChild(el);
+      spikes.push(el);
     }
   }
 
   function update(time) {
     if (!running) return;
 
+    // Update Score & Speed
     score = Math.floor((performance.now() - startedAt) / 120);
     scoreDisplay.textContent = score;
-
-    // Speed increases over time
-    speed = 8 + (score * 0.02);
+    const currentSpeed = baseSpeed + (score * 0.015);
 
     // Spawn logic
     if (time > nextSpawnTime) {
       spawnSpike();
-      // Randomize spawn delay (1.2s to 2.5s)
-      const delay = 1200 + Math.random() * 1300;
-      nextSpawnTime = time + delay;
+      nextSpawnTime = time + 1000 + Math.random() * 1200; // Random spawn gap
     }
 
-    // Move spikes & Check collision
-    const blockyBox = getBlockyHitBox();
-    const gameWidth = game.offsetWidth;
-
+    // Move Spikes
     for (let i = spikes.length - 1; i >= 0; i--) {
       const sp = spikes[i];
       let x = parseFloat(sp.dataset.x);
-      x -= speed;
+      x -= currentSpeed;
       sp.dataset.x = x;
       sp.style.transform = `translateX(${x}px)`;
 
-      // Check collision
-      if (rectanglesOverlap(blockyBox, getSpikeHitBox(sp))) {
-        endGame();
-        return;
-      }
-
-      // Score a pass
-      if (x < blockyBox.left && sp.dataset.passed === "false") {
-        sp.dataset.passed = "true";
-        playScoreSound();
-      }
-
-      // Remove if offscreen
-      if (x < -300) {
+      // If it goes off the left side, delete it
+      if (x < -200) {
         sp.remove();
         spikes.splice(i, 1);
       }
+    }
+
+    // Check Collision
+    if (checkCollision()) {
+      endGame();
+      return;
     }
 
     frameId = requestAnimationFrame(update);
@@ -189,22 +186,18 @@
     running = true;
     jumping = false;
     score = 0;
-    speed = 8;
     startedAt = performance.now();
     scoreDisplay.textContent = "0";
     startScreen.classList.add("is-hidden");
     gameOverScreen.classList.add("is-hidden");
     shareFallbacks.classList.add("is-hidden");
     submitStatus.textContent = "";
-    
     blocky.classList.remove("is-jumping");
     
-    // Clear existing spikes
+    // Clean up old spikes
     spikes.forEach(s => s.remove());
     spikes = [];
-    
-    // Reset timer
-    nextSpawnTime = performance.now() + 1000; 
+    nextSpawnTime = performance.now() + 800; 
 
     playTone(440, 0.08, "square", 0.045, 660);
     frameId = requestAnimationFrame(update);
@@ -216,8 +209,7 @@
     finalScore.textContent = score;
     playCrashSound();
 
-    const currentBest = Number.parseInt(bestDisplay.textContent, 10) || 0;
-    if (score > currentBest) {
+    if (score > Number.parseInt(bestDisplay.textContent, 10)) {
       bestDisplay.textContent = score;
       localStorage.setItem(bestKey, String(score));
     }
@@ -227,7 +219,7 @@
     submitScoreBtn.textContent = "Submit Score";
   }
 
-  // --- Backend API ---
+  // --- API Calls ---
   async function submitScore() {
     const name = playerName.value.trim();
     if (!name) {
@@ -250,7 +242,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, score })
       });
-      if (!res.ok) throw new Error("Failed");
+      if (!res.ok) throw new Error();
       
       submitStatus.textContent = "Score submitted!";
       submitStatus.style.color = "#25c24a";
@@ -264,15 +256,15 @@
   }
 
   async function fetchLeaderboard() {
-    leaderboardList.innerHTML = '<li class="loading">Loading scores...</li>';
+    leaderboardList.innerHTML = '<li class="loading">Loading...</li>';
     try {
       const res = await fetch("/api/leaderboard");
-      if (!res.ok) throw new Error("Failed");
+      if (!res.ok) throw new Error();
       const data = await res.json();
       
       leaderboardList.innerHTML = "";
       if (data.length === 0) {
-        leaderboardList.innerHTML = '<li class="loading">No scores yet. Be the first!</li>';
+        leaderboardList.innerHTML = '<li class="loading">No scores yet.</li>';
         return;
       }
       
@@ -282,7 +274,7 @@
         leaderboardList.appendChild(li);
       });
     } catch (e) {
-      leaderboardList.innerHTML = '<li class="loading">Failed to load scores.</li>';
+      leaderboardList.innerHTML = '<li class="loading">Failed to load.</li>';
     }
   }
 
@@ -299,12 +291,10 @@
       shareFallbacks.classList.remove("is-hidden");
     }
 
-    // Set fallback links
     const encoded = encodeURIComponent(text);
     shareWa.href = `https://wa.me/?text=${encoded}`;
-    shareStatus.href = `https://wa.me/?text=${encoded}`; // Status is just wa.me on desktop
+    shareStatus.href = `https://wa.me/?text=${encoded}`;
     
-    // Clipboard copy for Discord/Signal
     shareDiscord.onclick = () => {
       navigator.clipboard.writeText(text);
       alert("Copied! Paste into Discord.");
@@ -318,6 +308,7 @@
   // --- Event Listeners ---
   startButton.addEventListener("click", startGame);
   restartButton.addEventListener("click", startGame);
+  
   soundButton.addEventListener("click", (event) => {
     event.stopPropagation();
     muted = !muted;
@@ -331,8 +322,8 @@
   });
   
   window.addEventListener("keydown", (event) => {
-    if (event.code === "Space" || event.code === "ArrowUp") {
-        if(document.activeElement.tagName !== "INPUT") handleAction(event);
+    if ((event.code === "Space" || event.code === "ArrowUp") && document.activeElement.tagName !== "INPUT") {
+      handleAction(event);
     }
   });
 
@@ -364,7 +355,6 @@
     aboutOverlay.classList.add("is-hidden");
   });
 
-  // Game Over Logic
   submitScoreBtn.addEventListener("click", submitScore);
   shareButton.addEventListener("click", shareScore);
 
