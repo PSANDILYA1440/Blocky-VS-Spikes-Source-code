@@ -88,20 +88,40 @@
     playJumpSound();
     setTimeout(() => { jumping = false; }, 800);
   }
-    function spawnSpike() {
-    const count = Math.random() > 0.78 ? 2 : 1;
 
-    for (let i = 0; i < count; i++) {
+  function spawnSpike() {
+    const gameWidth = game.clientWidth;
+    const isDouble = Math.random() > 0.78; 
+
+    if (isDouble) {
+      // Double spike: 70px gap allows a single jump to clear both
+      const startX1 = gameWidth + 40;
+      const startX2 = gameWidth + 110; 
+
+      const el1 = document.createElement("div");
+      el1.className = "spikes";
+      el1.innerHTML = "<span></span>";
+      el1.dataset.x = startX1;
+      el1.style.transform = `translateX(${startX1}px)`;
+      game.appendChild(el1);
+      spikes.push(el1);
+
+      const el2 = document.createElement("div");
+      el2.className = "spikes";
+      el2.innerHTML = "<span></span>";
+      el2.dataset.x = startX2;
+      el2.style.transform = `translateX(${startX2}px)`;
+      game.appendChild(el2);
+      spikes.push(el2);
+
+    } else {
+      // Single spike
+      const startX = gameWidth + 40;
       const el = document.createElement("div");
       el.className = "spikes";
       el.innerHTML = "<span></span>";
-
-      // Start them off the screen to the right. 
-      // Using positive numbers for translateX moves them right.
-      const startX = 100 + (i * 120); 
       el.dataset.x = startX;
       el.style.transform = `translateX(${startX}px)`;
-
       game.appendChild(el);
       spikes.push(el);
     }
@@ -114,11 +134,11 @@
     score = Math.floor((performance.now() - startedAt) / 120);
     scoreDisplay.textContent = score;
 
-    // Speed
+    // Speed as a fraction of game width per frame, so it scales on any screen size
     const gameWidth = game.clientWidth;
     const currentSpeed = gameWidth * (0.0046 + Math.min(0.009, score * 0.00001));
 
-    // Spawn
+    // Spawn at a random interval between 1000ms and 2500ms
     if (time > nextSpawnTime) {
       spawnSpike();
       nextSpawnTime = time + 1000 + Math.random() * 1500;
@@ -126,18 +146,16 @@
 
     const blockyRect = blocky.getBoundingClientRect();
 
-    // Move + collide spikes
+    // Move + collide spikes (transform-based, no layout reflow)
     for (let i = spikes.length - 1; i >= 0; i--) {
       const sp = spikes[i];
-      
-      // Move it to the left by subtracting speed
       const x = Number(sp.dataset.x) - currentSpeed;
       sp.dataset.x = x;
       sp.style.transform = `translateX(${x}px)`;
 
       const spRect = sp.getBoundingClientRect();
 
-      // Hitboxes
+      // Tightened hitboxes so it feels fair, not pixel-perfect-cruel
       const bLeft = blockyRect.left + blockyRect.width * 0.2;
       const bRight = blockyRect.right - blockyRect.width * 0.2;
       const bTop = blockyRect.top + blockyRect.height * 0.2;
@@ -148,14 +166,13 @@
       const sTop = spRect.top + spRect.height * 0.55;
       const sBottom = spRect.bottom - spRect.height * 0.05;
 
-      // Collision check
       if (bLeft < sRight && bRight > sLeft && bTop < sBottom && bBottom > sTop) {
         endGame();
         return;
       }
 
-      // Remove once fully off the left edge of the screen
-      if (x < -gameWidth - 200) {
+      // Remove once fully off the left edge
+      if (x < -200) {
         sp.remove();
         spikes.splice(i, 1);
       }
@@ -163,6 +180,7 @@
 
     frameId = requestAnimationFrame(update);
   }
+
   function startGame() {
     getAudioContext();
     cancelAnimationFrame(frameId);
