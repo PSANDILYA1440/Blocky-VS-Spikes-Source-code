@@ -1,5 +1,4 @@
 (() => {
-  // DOM Elements
   const game = document.querySelector("#game");
   const blocky = document.querySelector("#blocky");
   const scoreDisplay = document.querySelector("#score");
@@ -11,7 +10,6 @@
   const restartButton = document.querySelector("#restart-button");
   const soundButton = document.querySelector("#sound-button");
   
-  // Menu & UI Elements
   const menuButton = document.querySelector("#menu-button");
   const menuPanel = document.querySelector("#menu-panel");
   const closeMenu = document.querySelector("#close-menu");
@@ -31,7 +29,6 @@
 
   if (!game || !blocky) return;
 
-  // State
   const bestKey = "blocky-vs-spikes-best";
   const nameKey = "blocky-vs-spikes-name";
   let running = false;
@@ -41,11 +38,11 @@
   let frameId = 0;
   let muted = localStorage.getItem("blocky-sound-muted") === "true";
   let audioContext;
+  
   let spikes = [];
   let nextSpawnTime = 0;
-  let baseSpeed = 7; // Pixels per frame
+  let baseSpeedPercent = 0.8; // Movement in % of screen per frame
 
-  // Load Saved Data
   const storedBest = Number.parseInt(localStorage.getItem(bestKey), 10) || 0;
   bestDisplay.textContent = storedBest;
   updateSoundButton();
@@ -82,44 +79,12 @@
     soundButton.setAttribute("aria-label", muted ? "Turn sound on" : "Turn sound off");
   }
 
-  // --- Hitboxes & Collision ---
-  function getBlockyHitBox() {
-    const rect = blocky.getBoundingClientRect();
-    return {
-      left: rect.left + rect.width * 0.2, 
-      right: rect.right - rect.width * 0.2,
-      top: rect.top + rect.height * 0.2, 
-      bottom: rect.bottom - rect.height * 0.1,
-    };
-  }
-
-  function getSpikeHitBox(el) {
-    const rect = el.getBoundingClientRect();
-    return {
-      left: rect.left + rect.width * 0.25, 
-      right: rect.right - rect.width * 0.25,
-      top: rect.top + rect.height * 0.6, 
-      bottom: rect.bottom - rect.height * 0.1,
-    };
-  }
-
-  function checkCollision() {
-    const bBox = getBlockyHitBox();
-    for (let sp of spikes) {
-      const sBox = getSpikeHitBox(sp);
-      if (bBox.left < sBox.right && bBox.right > sBox.left && bBox.top < sBox.bottom && bBox.bottom > sBox.top) {
-        return true;
-      }
-    }
-    return false;
-  }
-
   // --- Game Logic ---
   function jump() {
     if (!running || jumping) return;
     jumping = true;
     blocky.classList.remove("is-jumping");
-    void blocky.offsetWidth; // Force reflow
+    void blocky.offsetWidth;
     blocky.classList.add("is-jumping");
     playJumpSound();
     setTimeout(() => { jumping = false; }, 800);
@@ -132,10 +97,12 @@
       el.className = "spikes";
       el.innerHTML = "<span></span>";
       
-      // Start perfectly at the right edge of the screen, plus offset for doubles
-      const startX = game.offsetWidth + 20 + (i * 100);
-      el.dataset.x = startX;
-      el.style.transform = `translateX(${startX}px)`;
+      // Start 100% right, offset doubles slightly so they don't overlap
+      const startPercent = 100 + (i * 15); 
+      el.style.left = `${startPercent}%`;
+      
+      // Store data
+      el.dataset.pos = startPercent;
       
       game.appendChild(el);
       spikes.push(el);
@@ -148,33 +115,50 @@
     // Update Score & Speed
     score = Math.floor((performance.now() - startedAt) / 120);
     scoreDisplay.textContent = score;
-    const currentSpeed = baseSpeed + (score * 0.015);
+    // Speed increases slightly as score goes up (caps at 2%)
+    const currentSpeed = baseSpeedPercent + Math.min(1.2, score * 0.0015);
 
-    // Spawn logic
+    // Spawn
     if (time > nextSpawnTime) {
       spawnSpike();
-      nextSpawnTime = time + 1000 + Math.random() * 1200; // Random spawn gap
+      nextSpawnTime = time + 1100 + Math.random() * 1300; 
     }
 
     // Move Spikes
+    const blockyRect = blocky.getBoundingClientRect();
+    const gameRect = game.getBoundingClientRect();
+
     for (let i = spikes.length - 1; i >= 0; i--) {
       const sp = spikes[i];
-      let x = parseFloat(sp.dataset.x);
-      x -= currentSpeed;
-      sp.dataset.x = x;
-      sp.style.transform = `translateX(${x}px)`;
+      let pos = parseFloat(sp.dataset.pos);
+      pos -= currentSpeed;
+      sp.dataset.pos = pos;
+      sp.style.left = `${pos}%`;
 
-      // If it goes off the left side, delete it
-      if (x < -200) {
+      // Collision Check
+      const spRect = sp.getBoundingClientRect();
+      
+      // Tighten hitboxes so it feels fair
+      const bLeft = blockyRect.left + blockyRect.width * 0.2;
+      const bRight = blockyRect.right - blockyRect.width * 0.2;
+      const bTop = blockyRect.top + blockyRect.height * 0.2;
+      const bBottom = blockyRect.bottom - blockyRect.height * 0.1;
+
+      const sLeft = spRect.left + spRect.width * 0.25;
+      const sRight = spRect.right - spRect.width * 0.25;
+      const sTop = spRect.top + spRect.height * 0.6;
+      const sBottom = spRect.bottom - spRect.height * 0.1;
+
+      if (bLeft < sRight && bRight > sLeft && bTop < sBottom && bBottom > sTop) {
+        endGame();
+        return;
+      }
+
+      // Delete if offscreen
+      if (pos < -30) {
         sp.remove();
         spikes.splice(i, 1);
       }
-    }
-
-    // Check Collision
-    if (checkCollision()) {
-      endGame();
-      return;
     }
 
     frameId = requestAnimationFrame(update);
@@ -194,7 +178,6 @@
     submitStatus.textContent = "";
     blocky.classList.remove("is-jumping");
     
-    // Clean up old spikes
     spikes.forEach(s => s.remove());
     spikes = [];
     nextSpawnTime = performance.now() + 800; 
@@ -219,7 +202,7 @@
     submitScoreBtn.textContent = "Submit Score";
   }
 
-  // --- API Calls ---
+  // --- API ---
   async function submitScore() {
     const name = playerName.value.trim();
     if (!name) {
@@ -305,7 +288,7 @@
     };
   }
 
-  // --- Event Listeners ---
+  // --- Events ---
   startButton.addEventListener("click", startGame);
   restartButton.addEventListener("click", startGame);
   
@@ -333,7 +316,6 @@
     else jump();
   }
 
-  // Menu Logic
   menuButton.addEventListener("click", () => {
     const isHidden = menuPanel.classList.contains("is-hidden");
     menuPanel.classList.toggle("is-hidden");
