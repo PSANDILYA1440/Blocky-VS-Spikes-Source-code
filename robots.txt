@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://blocky-vs-spikes.pages.dev/sitemap.xml
